@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <title>Tono del asistente · Propiman</title>
 <!--
-  Cuestionario-juego de tono · Propiman · version_preguntas 0.2 (30-nov-2026)
+  Cuestionario-juego de tono · Propiman · version_preguntas v0.3 (30-nov-2026) · mecánica tipo Tinder
   Un solo archivo, sin backend. Datos por URL:
     ?a=  administradora (obligatorio; si falta, se piden en una pantalla de dos campos)
     ?c=  copropiedad (obligatorio; solo se anota, la configuración es por administradora)
@@ -112,20 +112,32 @@ p{margin:0}
 .reply-label{align-self:flex-end;font-size:.8125rem;font-weight:600;color:var(--ink-2);margin:6px 4px -2px 0}
 .ej{text-decoration:underline dotted 2px;text-decoration-color:var(--coral);text-underline-offset:3px;white-space:nowrap}
 
-/* burbuja elegible */
-.pick{display:block;width:88%;max-width:88%;border:0;margin:0;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;
-  box-shadow:var(--shadow-1), inset 0 0 0 1.5px rgba(179,33,58,.0);
-  transition:transform 140ms var(--ease-out),box-shadow 180ms ease,opacity 180ms ease;will-change:transform}
-.pick .opt{display:flex;align-items:center;justify-content:space-between;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:var(--coral-ink);margin-bottom:3px}
-.pick .tick{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--coral);color:var(--coral-ink);transition:background-color 160ms ease,color 160ms ease}
-.pick .tick svg{width:14px;height:14px;opacity:0;transform:scale(.6);transition:opacity 160ms ease,transform 200ms var(--ease-out)}
-.pick:active{transform:scale(.98)}
-@media (hover:hover) and (pointer:fine){.pick:hover{box-shadow:var(--shadow-2), inset 0 0 0 1.5px rgba(179,33,58,.35)}}
-.pick.chosen,.pick.was{box-shadow:var(--shadow-2), inset 0 0 0 2px var(--coral)}
-.pick.chosen .tick,.pick.was .tick{background:var(--coral);color:#fff;box-shadow:none}
-.pick.chosen .tick svg,.pick.was .tick svg{opacity:1;transform:none}
-.pick.dragging{transition:none;box-shadow:var(--shadow-2), inset 0 0 0 2px var(--coral)}
-.chat.deciding .pick:not(.chosen){opacity:.45}
+/* tarjeta para deslizar */
+.deck{position:relative;margin-top:16px}
+.swipe{position:relative;z-index:1;background:var(--surface);border-radius:24px;padding:8px;box-shadow:var(--shadow-2);
+  touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;will-change:transform}
+.swipe.dragging{cursor:grabbing}
+.swipe:focus-visible{outline:3px solid var(--coral-ink);outline-offset:3px}
+.ghost-card{position:absolute;inset:0;z-index:0;transform:translateY(12px) scale(.94);opacity:.7;box-shadow:var(--shadow-1);transition:opacity 200ms ease;pointer-events:none;cursor:default}
+.chat.in-card{margin:0;border-radius:18px}
+.stamp{position:absolute;top:18px;z-index:2;padding:4px 12px 3px;border-radius:10px;border:3px solid currentColor;background:rgba(255,255,255,.92);
+  font:800 1.5rem/1.1 var(--font-d);letter-spacing:.04em;text-transform:uppercase;opacity:0;pointer-events:none}
+.stamp.yes{left:18px;color:var(--ok);transform:rotate(-12deg)}
+.stamp.no{right:18px;color:var(--coral-ink);transform:rotate(12deg)}
+.votes{display:flex;justify-content:center;gap:44px;margin-top:18px}
+.vote{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:.9375rem;color:var(--navy)}
+.vbtn{width:72px;height:72px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--surface);box-shadow:var(--shadow-2), inset 0 0 0 2.5px currentColor;
+  transition:transform 140ms var(--ease-out),background-color 160ms ease,color 160ms ease}
+.vbtn svg{width:30px;height:30px}
+.vbtn.no{color:var(--coral-ink)}
+.vbtn.yes{color:var(--ok)}
+.vbtn:active{transform:scale(.94)}
+@media (hover:hover) and (pointer:fine){.vbtn.no:hover{background:var(--coral-wash)}.vbtn.yes:hover{background:#EEF7F2}}
+.hint{text-align:center;margin-top:10px}
+.none-h{font:700 1.15rem/1.25 var(--font-d);color:var(--navy)}
+.mini-deck{position:relative;margin:22px 8px 10px}
+.mini-deck .swipe{cursor:default;transform:translateX(14px) rotate(5deg)}
+.mini-deck .stamp.yes{opacity:1}
 
 .note{margin-top:10px;font-size:.8125rem;color:var(--ink-2)}
 .note .ej{white-space:normal}
@@ -187,10 +199,11 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
 @media (prefers-reduced-motion: reduce){
   .screen.enter{animation:fade 160ms ease both}
   @keyframes fade{from{opacity:0}to{opacity:1}}
-  .btn:active,.pick:active,.chip:active,.emo:active,.back:active,.link:active{transform:none}
+  .btn:active,.vbtn:active,.chip:active,.emo:active,.back:active,.link:active{transform:none}
   .emo.nope{animation:none}
   .track i{transition:none}
   .mini{transform:none}
+  .mini-deck .swipe{transform:none}
 }
 @media (prefers-contrast: more){
   .msg,.card,.chip,.emo,.field{box-shadow:inset 0 0 0 1.5px var(--navy)}
@@ -206,11 +219,11 @@ canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
 'use strict';
 
 /* ===== Configuración ===== */
-var VERSION_PREGUNTAS = '0.2';
+var VERSION_PREGUNTAS = 'v0.3';
 /* Número de PRUEBAS DE STAGING (+57 322 3615071). Cambiarlo por la línea real
    de Propiman antes de enviar el enlace a administradoras. ?w= lo sobreescribe. */
 var WA_DEFAULT = '573223615071';
-var STORE_KEY = 'propiman-tono-v0.2';
+var STORE_KEY = 'propiman-tono-v0.3';
 var WA_MAX = 2000;
 var LOGO = 'data:image/webp;base64,UklGRgAbAABXRUJQVlA4WAoAAAAQAAAAKwEATQAAQUxQSMIRAAAR8Ids2zen2bbtnDMMkwwyCRkMhgkJkUh0aDCIBrFiSUUs0VBSLJGoKGJD0WCxWCwxtNJQ0nClPxBLEgwNXnKhRJL+wEqkUqlYbJAYDJYYGgySNnSQZMiQOQlzsm1/nPv5I/dtYv6MiAkQ34O50VhhWUVFRWnh2oJoOCCrl6Fo0Y6mr249eDL57NmTP+5cu3Boy9o1wVUJI7Ju31cj83SP5N1PX4+FVx2MaOVHD7IkdAsAAZBM/XyoMLy6ENnUPk0SdhIW3JLW3SOx4OpBINb8FwlHwrNFDO7MXS0Ib/mBhG5pljsATJ7KWx0oPDVNwq21MJ9KzaXSWVegdbUyuAoQb1sgVMJCeurxnavffvP11xe7bw5PJLMOlgXe3RV65YtfsghHa2ak58T2ohyxG7HX6ttuT5oKAPLx7uArXuwbEI4zv31cGRSP6xpvTGY1gI93GK90kZYsARCwzNGWMvEz2nDrhQN4v+JVLtiYJvQXA6+L3/G2vxzAa4WvcFsnCH3m80JxGQhHcoOGkwQaRhYBwn4h/MqW/wMtbeZ8SBwjpVW73z3aWLtjY2GOJrJ9aFHjbM2rmtFkQUu2hETPf+1E3+OZVCadfHa7vXHjGk0qfgUAC+BQvj9GfsxjQST0qlH6lBbsmfaQqKGKsw+yJAna07dPlBqKbBsj7LROGH6Eqs9caDnfaj/fcr6lpbXl2L6q0pxXCaOVlvZTVNRo7W2QcEuzb2tIkfp/FfBRzI+tY/Rszo1917gh/NIKRCLGMrNukoAF8K/NokZPThMA6cIiR/aGFLmwqOG4H22EewIgmf6pPvaSKq45dmxHbHk5AcICYDaLmvN+ivACkOO7g0psmDbw1xwfejRqhE4mP42/lNZ/O21lJ1rXLSehX0jAAh9EFWN/kvCVj6sUOWLCsqWr/fNM0rq47iUUvUrCotUeWkYqUgQsIHtM1NJHhM7MzPT0zIJG8IcCJW8YFkiyzYcuL3QC0b7m5bPXIgAwWbaMvEeoTwqUYDuhp59cazl18tzVx/M2e7Nhk5OWBZC8H/KDtuyU4/N/5jUw867x0vmMIAFw9zJyVbHYIWrFjGJZs1d3RUREwtt6ZiyF40VK/DnUVIW3bsI+c+LYsaNHjx09/t6H3X/MKeCjtS+dNsJuoWb5CI/aLCzWKMYFQp3viIpj7vlZBTyhyP8IAlm8462HBMBxQ5wDr30zQxIkm1469SZIANNly0d8FuqzfGXNY4drEXEZupjVbgaUE7BbbPVtIuxCJHQuBQDk/fDLJv+WCQBzbcbysTVLABYHDWWLCfWfhLiOT5C2mXXKFhMgwf966/ZFgn3afMXLRjYPTPw9/eTrmCyf9YSd50U9TIVXxGM7Yc/WKAXTBGHxV9+eepCqFAGCB186kl9/5nRNSJbRY4qF/VqnwztedmQVNinGXQKw+CjkqYewTXgJ3rGR518+y6+GbJX2X4IAsNXLhjSVc4rcJEBwPOIDfZErBAl+7iIYjZeWxqMBd6H84pKS/KBvgUi8rKQg7CkUzc/1EI6VlBQX5roJFZSUxKNBn8Kx0tLiWNi3YH5JaXEsx91xzazQrhP2bMLLxgUPPxIA+HSNp27CNxBs04yy2ua27r6+ns9PrnfKq274qKP3u94vzh7YvMaH8Ma65gtdfb2dLUd2Frp6/aPP21sbo07BRMPHnb29PRdbD2/LtQUSB87+53Jv92fNtWWGp4Lth1q+/q6vt/Pcwe0FPoQT9Wfae/t6vzp/pGatDxu0fm3R0y5oTdpN7UnEr6dejDsECZ5TSo9dGU5mQCAz80VAWbO37db4nAnSnB0b/OSNiIdg9YfXR2bSIM35yTsX31nrFL89m8mkn77tUH6q/8/UIoBsevLmx1tESt/rH5s1AWvh3+ErRwrdRff9Z2gitQhgMTU+1FEX82BUnb3x+IUJYnF+8u4378Q8lWs3CAIwN3lpJdS9inGHAMGRkKce0jbhJT6tNdqqL0/RDgB8GrGVtfy+QLfzd8+VuypsuvWCJAjas2Nf7XB4AyTIb7Xtff+QIAAQmP2xdlvvc5JwnPxqg5vEhWGTJAGQhDnSsc1V+MCPL0gSVLNjHZUeMhu0fgIAzY0eSka12TIl8qfN4j3DB/jSnLVxYbOI7LqVJUGAIDidJyIVl2dJECBIAOSLK1tdxDumSbglzaE6Q6klAHJA2TxkQbVgJ4Z/zhIEAAKwsPBdqVP19RRJwgYSZObnWsMp9N4YSQIgAYBYGKxaCpib3OV1ZGHng7BSkSIA8IZ47vZnxxhhe7hGpOIOAYIECPDvfJGyvkXaQTvstH6qcoh1zhOgjQoIjLxtOBDgoCEi+f+DW0Il4d7sCGtVt0ASpI0gCHJ4r1P9JB1AkCSI/viSbHQVP5+kdkHUA7Bb/Ny3p0E3a/beJgAQH4mEL8GRpglwPCLRSyYBGywTjsSNYiX48TwJ3VxUAPDhVgcA/EFEpCHjZJo22mA3MzYLYLJGWdsPggABmBZIACDvJ7T4A8IhCzsBmK3GUmxykVdzMQmAAP6t0r6hDWjw7VnlpkRiUyJRWVl94NMHIG1jpSKvv6A20tfReW002RmQY/MACHLyp66OnsEJG8Hsp0HbjuckCeKfWz3tX18fMTVeiyqkQ/gmtYn+zi+ujFgAQBL4u7+97bsR2Mm+gIgYH5gESWB88HLHpYGnAEES34aVUxYAkunfr37b++NzkCQwVe4fnQKV77bdNaHzUkiJPtZSm7z1kAAwP9Df33+9v39g4NZYCvp8kyHyFZXsjbqy/NjGt5srJD5KAKA5cGRLUX5xZeN/U7DzeZWIhK8SJIC7J6uL89durOucAgEw3aDBYeML7X5jIpa/fv+1LOzEVHMiP1pa9wss23SJiJSNEyAx23dwc0ms6LXGK3MAASZ32XLuUXnevqe8qGTLifskAAtn/MOiw/bBJ2nSUjiaEHVfBiCA4Vxv3RrdAyRgfpMvEh4hCeBepagBkSYo2d5K0cs70gAIdhoiW2a1oZqgqIXv/wM7f8l18ZOI1ENN1RliT4zYSHwSFvuuv2FDvYh8BALg/Kdloq//LAUAZK8hIpvmCZLpMwViD+wes4G3gr7RqYNw5lSDqDn9sACQneIH/M5cLhWRwiQB0DoqzuHbtPF+uTgX9gEk+FdM5DwBgJM7xTl8YdGGdLWH47TxXlj0TwgATJaLalyjjedF1jwkAPJKgTjHukCQnCoUkXoCAH/LE8fTljId8890GHDBf86EtT1zsDP9hg89pCtSI/+9VC4i8toCSXC2xEXpC4Kg2ShuK58TBLI1ErxNkMRnhguJPyQI8JxCgj+IyCnS1i2O+wGCfBLS5LT2lUhVhgQ4u03cbnxmQ3aXiDSRIHlBnEuTJMBMwocb2mJCu0mAAIinZ6KiFtyEdi+yJARIACSZunOmROzbsgTAqYiLtwACHM93ZfSRBHlaos8IkKmEuG4lALDfsAFUTmudTjstZcRwOKh1iRymcjvoyuhR+L6InCEAstFFcFSxdi7BJjcAsTB0JCJq4EwGsABkm2RJ7CSQST4ebN2VI2q1D00ECV4X90dBAuyUolmC5EjI3U6TtuGA1BIgOOjmK6cdWcBdg9YrckH7TNwf1dpF5KxW60J+V7DHhVnu02WCZOr39h1B0fdOQuVokR9d2lxPT8/l3suXe7q/bT9dvzkijtVZkuBUrotmggDbPey0lP9J+TwB8CdxH59V/gxLLUmAAyLygafqLEDykac+kW+1ox5qQNs3TuBbbu4TILHXRWaDOywmtH3D05O/9bXsyRfH13+nwsVm8bNb4WRJPF5cXFwcL1qXFxC3NvxfqM6SIPslsUCQ/NFDYdIVfNuWBQCOOB100U0C4BEPOwECvKQRZK0XEHt8o7lJy9l3/HBNWY4477hNmwXeKfQJtomg+FxtKc8iLpoIELzmYT+ULklkCIB/BNwl0rCNBm0kOCgip7WvXSwSJB/50U4S4Gce6kES7NJAcJ+bex4ImF4WHbwau28D2kyt+EQl7FtWmcp1sQ8EwCdRd21UWqQiTZCcibs7BOWWoQAcEJEPvGVBgKOeekWaSAAcCrprp9otIh8RAJcCQMah3yHhS0HjPWgw20L+9CzV1ixJ8FnERfk8CXChzlXRIwV1sj6lWE2ucgeptIvToIg0e9q6CIBuGrTvRHZlbUhWuYqPAk5nfaEX0xV9ClW3j8P5elz87Vqq6ixBcMpN7u82cKjMRfj8IkBwOi6lGh9uchE4MgcQNPdqJH/wiyQfOR3U+kTWTpIk2JvvItKWBe1dDgRrPZDuMq4AZr2FK0/9vABH3t4sPncTSwUAnMp1IWc1s6vS0Arffw4QYI8h8VkSJKyr1UEtv2EMdv6RZwMBDrr5xoUJAm4aXBiXCAJItZY5lJydAUFCOUMA4D53AGi96cJ0uEGA3ozSw1fH0wBgASD7SsTvLnJptmZpn4q4iT0gQDL75zeHtyYqd7feTQEk+WyDSHyOAAHgr+6j2ysra84NJUECyOwTG0lwQEROe1skSI46HXQh6ycJklwY6XhnS/nm/e3DaZIEwW4R+ZAA6e43EiDeFDmhZRwGCABcdAoWVe9tvnj32QKcaXWXylI99W8RJDzIW3MESCA1OTo88mfSAggwezIgUjRrI0DMTz0eefhkJgsQIHsjGkCl2QcQrhq070QkcNIiSACzE6P3R5/OAgBJV4C7e4TD8SWKX/r18fh0KgtHy+Lsp8Xifw9hm1gCAp5yPjQJkAQAQie78kUkPksQhEfb3XJRQICDInKK8LAtqwUcDrqR/B4CJAjAIkkQgNMHNrLWh91OltMNAgTNTdrZlAXCNZ8cjsn/K3qTgtYMbQRBECDI6yVimyNoV6iBvL/NcCL4o4icJD1UZwH60WeT0gGqUG2k0iUipwkQ3O/md22PE9wBWExo1wn3NPt3RGQpuwlY1hJUmQTA5x4k9sEUSdgJAGT66/WizBIgU2naHIkftgbEAQAHReQ9wnbRqcoEADeNhEWyR5HySwskdBLkHy88AKxzc19700Z3AwqzDjddkfzjxPqALGkTSZC/Bvwq+pf2h0EPkrf7SpJuzduH46LNEQRH3huh2z9byg1RE2kSYJeI7CNB8lOneJIE+bM47rQIkh9rEj92HyQJkGSye8sd2r8QkQNUd7nppX0xYQMImB6w6PATQYWk9eiTzWtkiYuuzKTS8+P14nfw3FQ6k55qNLxIsOytjrszaZLm7GjvsYpccZglAN6NVp0bmkpZtFJTNz+uLhDHcPtMOjP/aJeIxG7MpjOph5udguenM5n0eJ1TpOtFemH+ToWDRBLN/U9TFmAmH3xVV2zUPUmb6SfbRaTw6lwmk+ovcFM9PL+QTl7M1eCNTn0EqM78cHJzTJbcKH3z7Yb66ohvEtv17qEDu6LiY3BdoqbhzNkzR96qKomIc8kcQfIXkYKKXe+c/KCpfmdFgSEu1+1uOFRfFRYRo3zvu4fergo5ydo3Go80VEecpHjvgca3NwacRKLrq+uaPjh9ZM9rRSGRyLYDRw5sC4uIUbbvUGPdesNNaPPbjQf3xkXkBAm66fdS+zcJ8++HVz/cXR6V/5OBUE7YkCU0wrlhQ3wOhPPy8yJBcV08R4AcEhExwtG8aNgQj4Gc3LDowXBuWFwHciNhQ9wGwzkh8WiE1uTlRYKiGuFI2BA1lJsbEo+h3JygiMhxwpbxK7K3+fSJxprKsvygLMclNvC2bWV4QjP9kmA0GskJyHIdnyW44gCQ8W2Zj88RAO+sHI77gxUFVxa0mQ43tOxKYZYA+MtKAvaMQ7+2uLK4s+Iwy10QYHaFEEsqQyuHY1p2uzZIAOBCxcog9BPtbSuHdxSL55ToOACC/6xdGcjWi0N3bn1esnKozNCGiTcNkXCrCRDgcHCFEIxXbKooNFYOkccEAcsa6zx4tHcGKjtlddL4jNDnJqfSsJPpHasUEp8kYME9+4KrFcYxi7AsjTZOVMiqZc5XJAAQOpO1xuqFRDtMwpkcqw3Jama0/m6WjjOdG0KyuhkubLj8YDo5M/zDh1VRQ1Y9w/mFic2JdbGIIauYVlA4IBgJAAAQOACdASosAU4APlEmj0WjoiESOd2AOAUEoIcAGYMCrr1fb/N8r/9b/Cf48fGbue6G83Hir+6/cN9B/6r6pvMA/Ub/P/qr2EfMB+on7ge7l/mfUb+uvsAfzv+iesX/wPZA9AD9ZvS3/8H+x+Bv9pv2/+AX+af1r/u/n/8gHoAcMf2gZGe6js9dsv8HmAMIdOLPJ96r913xn7iBPXBlRPJZVrk4HWkIX+/L1mOQhqAwhQNk5e/Fvi2zhYNeYic8pwv+dZgZ8XCmSMbS5A3YI3+926ZCt3orD2O6W/qxuiejqQ6jDlRh7cV8L4kEkW5s0jYAk5fxMJoIjIyaav593HU477isf+YzwSEqqwrj0ZXnR5Gb1KCWc4cjt90MzgsF1APuzY/0O1BNt80+f5rW3brLyZ8ZYZLv8HoAtPN20fELuxEo4+W2C5buaG7NW5kePQ8BPZGZ9WdV+x/expNoNEJzb1p6Q1M/pZvA69Jth0yVUp1DzjW+IBVuPxElMh/3Xc9sRScuKFyyH7gGPZ1N9uEBJR/fRKCKgc3yutNxyb1O6TeSxYB36P/1CVuKmvuuM+zMUE+NUEgGBCzuogiRYr/5KpRk5G20I8lQAP793ZW2xdaoyOpGWQu5WZxx2jzJyMf+LQ1m832KQElDE/8ShdAfhkpHr7qVmv4khQDPcB2PZL47eALTtczpRkqXJoBj0sVhw3S71Cwd3lW5dsCyDYwG47mYv12CyFk70V+wwAZ41URLZYFHON4dQFHjqoZWVvNLy3v9dvX0VlRXedfFpZ93IuItNlGujJArvsmODlXuzJjNfsShhwyJ5/aJru/Ko2e0Kmfm9ddm1zmQxk/5Vw/xEBr2dW3D391lszb+uTx9WScPDc4l/zD/xzI1w1AgSDsYfwi7Se1Jgo9oYgJMT+jm0azQW+rqJFeTMz6SRFMWAK8V4EYmCAABptpeZZYkzUiLGheeMTp4qASOd0OZCIGmoIrxuYX6jKjXDaZm4Y993v0N/ooV9n0/xb3/0iSPhJAPiRQuqUP8E8MzJPzvjUGEIBT8npFg2L+pButsR3VX5pfitabL4YIsgKP9/95zUc9nuS1JuCOiYaKiqwx9VcEJ42mHzBzmYTXTpj8vMyRmLQarTB5H9kOt0nvfiZF2xKQe6dpYIM0bJT8q+33L+lEvc8UheH9oGfaPKjPHi89U3+K+/8w6X/3ZbpfBhPnWqpXRKPV+ZVA9t+9/JIVg9dkRiPK8sLI1OOA+gTbO71XN39dTu1OiU6WLf+2rcY+jtx03qvhQr6A99ixv+6dkydXLSah0WSeuTHHMFjaS5FnuyP1E/jxxklVGpAgGkhpgQAdmrZ1VESF6iG/juhvTqWKs4MXcDOkFlC2Pu7Co9I0etsuJLTzuHD7wTd7eEKEgqA8XBn7aKzTo/sTvJxkv94tv2yiJ2wqGcXXDQ7MOCf9X8FMECdhRHzRNUj9Xo9YPak1/z3+9zTz53B6UjFCp7xfDmQUNlV4dB2/teD+xeuLnOEfUvm8/meu/4rlz1bpcEY4l5+dNMGdb8b42z7zzVGMB6b8fWBx2DpdrX5qmdhqXPXK4lOM2v0qG+sxNJtrSnLVemwW951oH1azFIvL+po//7S6oP4hOE+Oj4BtWy/fgoVGjblal6nMmjLC0QdtFhkMg8usu/CG1ewIbC/Ot4hKV7rg9tbYRj5JbVR8lOzyB0k2vbXbL7jq2Es2kKcyMdKFCVO19peFbiVt+cDWz5iDY7wJm9ub7d7xj9gM3/kHjB2iYY7jGUSGqaaqq1SGfhXlxxjtaW9m2e+ecILgYYGl76Kzoa31Vrsf94dMBaEqu43HhOLeh8LjHiOl41C0BduILWvdZthBQsxMOyx+E4zeBJZByjn76jc3mlh/GFGO//CyP69NgNwI0VkV62RbeT72qwe9fJB3TximXcxBPZEN3hzIx4b/wk3zVvNpnx1NY9WWhf9uppuTvGcjNr6eovDKsdNM6/jejgMqcUZNhPwcSUJtnZndQdm1PinDg+HBTibC2jswIg3HLF/PXOI98rzyfh+NRmSYMITzgFjvXCwQdaETfLSqn6Ai8tj2oJ/XQr4/hVAIjRFC8jMcHYV7xwVFtyRX9MtUt/gG6Ob7kU2oDrpmA0BQIyDWovzx8+1VOw1gQ/vVnKsbm0yk1z62Dv9vnczgtHKTei5IfNUNma74l+yV0I2GvaUtl/r6R9Kk+djGtW8w7tvp4R8wzGgmCpeYNzDGxynaritdRBJj3ix6sZtJJDlzG0YyZjWwpZCvuKj3ruTwGsW7nZY/fH02l3nhrMlAbUWVq4huLUbFNqxdMu5Ed/WZY7Gt2rUzvmgS3IU/LXcp2cuIINmu4H6CX/dYtKz33JDJ4nLlEP1djiYfn5qIbodS7Op+9jz2T8ydYRE8Qku1TMGQ/tArmPj67f4pH/nLmuMzajcM7OezT/rGW6JXBWBOlXQGmqOyjW7acrvzfHHkD/gV9+b9MBf3W9Op5lvnMyAcFafgMnBi0zHFTZu0L8JqtnYWsf/KMjcom4PtFdpcmgcdu4sARrnmYdDY0n8xwtWzpjxYZPNRiXi/fLxbf/IHlZj+fPPJjiuI4AUCfPNNd5OSRQQHjo40LpYRvms7c9oOBlX3GYzNo/SYUV5ttV+6pojYjgnq5hmAkMLDYPraTGW2UAISYJTkr0tV3h8hnC79XeCDqo/pQMKLch3R4k2JmcFt4+RpQnezT/iCVAZ1pNwopJP73kiesJo+eEamprW1gyUDaTguIfgFBGABbBGDvFO7+NUip0aFarxmANk3s2dGWAxviLAPXHq2D1VLI2ibQprnPu9C5obtrdkUvYi5FGvQ8Z8UmkuV1Hj7+65AGyLcf4aUnOutkBcjjTK5Y4EX4RvEjjO3g3pVQ8d94Xg1ddyAGP6plGc4NSNvM3JOG7qzGmP5w7gyFCQl0FVFyQKIP6YYHm88OAV59hsosizHSuiif6mxR7NTmuHdlHK7Esl0sIYHAFgZIDAqOzyUf/+UWULIzPV919Vuyck2XQuq9f3Ui5y9Op4VeyTVk2jP/XLI7d8vJXG68XhpgAAA6/cciu7G5E3gnNVhcWfsAAAAAAAA=';
 
@@ -222,7 +235,7 @@ try { RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catc
    Cada duelo cambia un solo rasgo entre A y B. */
 var Q = [
  { id:'trato', tipo:'duelo', rasgo:'Cercanía (siempre de usted)',
-   titulo:'¿Cálido o formal?', ayuda:'Las dos tratan de usted. Toque la que suena a ustedes.',
+   titulo:'¿Cálido o formal?', ayuda:'Siempre de usted. ¿Así suena su administración?',
    quien:'Carolina · Torre 2', residente:'¿Me pueden mandar el estado de cuenta?',
    A:{v:'calido', chip:'Usted cálido', t:'Claro que sí, Carolina, ya se lo mando. Aquí está su estado de cuenta. Cualquier cosa, me cuenta.'},
    B:{v:'formal', chip:'Usted formal', t:'Con gusto, Carolina. Adjunto encontrará su estado de cuenta. Si tiene alguna inquietud, quedo atento.'} },
@@ -307,6 +320,7 @@ function now(){ return Date.now(); }
 
 var I = {
  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
  tick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg>',
  soon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
@@ -321,7 +335,7 @@ var I = {
 /* ===== Estado ===== */
 var S;
 function fresh(a,c,n){
-  return { v:VERSION_PREGUNTAS, a:a, c:c, n:n, idx:-1, sub:0, t0:null, tEnd:null, ans:{}, swap:{},
+  return { v:VERSION_PREGUNTAS, a:a, c:c, n:n, idx:-1, sub:0, t0:null, tEnd:null, ans:{}, swap:{}, dv:{},
     emojis:[], emojisNinguno:false, emojisMs:null,
     horario:{dias:['lun','mar','mie','jue','vie'], desde:'08:00', hasta:'17:00'},
     nombre:'', tuteo:null, consent:false, cambios:0, confeti:false };
@@ -400,15 +414,18 @@ function renderPortada(){
   '<section class="screen">'+
    '<h1>¿Cómo debe sonar su asistente?</h1>'+
    '<p class="lead" style="margin-top:12px">Su asistente va a hablar con sus residentes todos los días. Queremos que suene a <b>'+esc(S.a)+'</b>, no a un robot.</p>'+
-   '<div class="chat mini" aria-hidden="true">'+
-     '<div class="msg in"><span class="who">Carolina · Torre 2</span>Buenas tardes, ¿ya llegó el recibo?</div>'+
-     '<div class="msg out pick was" style="cursor:default"><span class="opt"><span>Opción 1 · su elección</span><span class="tick">'+I.tick+'</span></span>Buenas tardes, Carolina. Sí, ya está disponible.</div>'+
-     '<div class="msg out pick" style="cursor:default;opacity:.55"><span class="opt"><span>Opción 2</span><span class="tick">'+I.tick+'</span></span>Buenas tardes, doña Carolina. Sí, ya está disponible.</div>'+
+   '<div class="mini-deck" aria-hidden="true">'+
+     '<div class="swipe ghost-card"></div>'+
+     '<div class="swipe"><span class="stamp yes">Así sí</span>'+
+       '<div class="chat in-card">'+
+         '<div class="msg in"><span class="who">Carolina · Torre 2</span>Buenas tardes, ¿ya llegó el recibo?</div>'+
+         '<div class="msg out">Buenas tardes, Carolina. Sí, ya está disponible. ¿Se lo envío por aquí?</div>'+
+       '</div></div>'+
    '</div>'+
    '<ul class="how">'+
-     '<li>'+I.tap+'<span><b>Toque la respuesta que suena a ustedes.</b> Le mostramos dos versiones del mismo mensaje.</span></li>'+
+     '<li>'+I.tap+'<span><b>Deslice a la derecha si así suena su administración, a la izquierda si no.</b> Si no le gusta, le mostramos otra versión.</span></li>'+
      '<li>'+I.clock+'<span><b>Son 10 pantallas</b> y toman menos de 4 minutos.</span></li>'+
-     '<li>'+I.smile+'<span><b>No hay respuestas malas.</b> Si ninguna le convence, nos dice cómo lo dirían ustedes.</span></li>'+
+     '<li>'+I.smile+'<span><b>No hay respuestas malas.</b> Si ninguna versión le convence, nos dice cómo lo dirían ustedes.</span></li>'+
    '</ul>'+
    '<div class="duel-foot" style="gap:10px;margin-top:24px">'+
      '<button class="btn" id="go" type="button">'+(started?'Seguir donde iba':'Empezar')+'</button>'+
@@ -433,60 +450,6 @@ function firstUnanswered(){
   return Q.length;
 }
 
-function renderDuelo(q){
-  var sw = S.swap[q.id];
-  var first = sw ? 'B':'A', second = sw ? 'A':'B';
-  var prev = S.ans[q.id];
-  function bubble(ver, pos){
-    var o=q[ver]; var was = prev && prev.fuente==='duelo' && prev.version_elegida===ver;
-    return '<button type="button" class="msg out pick'+(was?' was':'')+'" data-ver="'+ver+'" data-pos="'+pos+'" aria-keyshortcuts="'+(pos==='arriba'?'1':'2')+'" aria-label="Opción '+(pos==='arriba'?'1':'2')+(was?', su elección actual':'')+': '+esc(plain(o.t))+'">'+
-      '<span class="opt" aria-hidden="true"><span>Opción '+(pos==='arriba'?'1':'2')+(was?' · su elección':'')+'</span><span class="tick">'+I.tick+'</span></span>'+
-      '<span class="txt" aria-hidden="true">'+fmt(o.t)+'</span></button>';
-  }
-  var own = prev && prev.fuente==='ninguna' ? prev.frase_propia : '';
-  mount(header(true, S.idx+1)+
-  '<section class="screen" aria-labelledby="qh">'+
-   '<h2 id="qh">'+esc(q.titulo)+'</h2><p class="help">'+esc(q.ayuda)+'</p>'+
-   '<div class="chat" id="chat">'+
-     '<div class="msg in"><span class="who">'+esc(q.quien)+'</span>'+esc(q.residente)+'</div>'+
-     '<p class="reply-label">Su asistente responde</p>'+
-     bubble(first,'arriba')+bubble(second,'abajo')+
-   '</div>'+
-   (hasEj(q)?'<p class="note">Lo <span class="ej">subrayado</span> es un dato de ejemplo.</p>':'')+
-   '<div class="duel-foot" style="margin-top:6px">'+
-     '<button class="link" id="none" type="button" aria-expanded="'+(own?'true':'false')+'" aria-controls="nonebox" aria-keyshortcuts="N">Ninguna me convence</button>'+
-     '<div class="nonebox" id="nonebox"'+(own?'':' hidden')+'>'+
-       '<label class="lbl" for="own">¿Cómo lo dirían ustedes?</label>'+
-       '<textarea class="field" id="own" maxlength="280" rows="3" placeholder="Escriba la respuesta como la mandaría su equipo">'+esc(own)+'</textarea>'+
-       '<p class="counter" id="ownc" aria-hidden="true"></p>'+
-       '<button class="btn" id="ownsave" type="button">Guardar y seguir</button>'+
-     '</div>'+
-   '</div>'+
-  '</section>');
-
-  $$('.pick', app).forEach(function(el){ wirePick(el, q); });
-  var nb=$('#nonebox'), ta=$('#own'), sv=$('#ownsave'), cnt=$('#ownc');
-  function upd(){ var l=ta.value.trim().length; sv.disabled = l<2; cnt.textContent = ta.value.length+' / 280'; }
-  upd(); ta.addEventListener('input', upd);
-  $('#none').addEventListener('click', function(){
-    var open = nb.hidden; nb.hidden = !open; this.setAttribute('aria-expanded', String(open));
-    if (open){ ta.focus(); setTimeout(function(){ nb.scrollIntoView({block:'nearest', behavior: RM?'auto':'smooth'}); }, 50); }
-  });
-  sv.addEventListener('click', function(){
-    var t = ta.value.trim().slice(0,280); if (t.length<2) return;
-    record(q, {valor:'propia', fuente:'ninguna', version_elegida:null, posicion:null, frase_propia:t});
-    advance(q, null);
-  });
-}
-
-function record(q, o){
-  var p = S.ans[q.id];
-  o.ms = now()-shownAt;
-  o.veces = (p && p.veces ? p.veces : 0) + 1;
-  if (S.tEnd) S.cambios++;
-  S.ans[q.id] = o; save();
-}
-
 function advance(q, valor){
   if (q.sub==='horario'){ S.sub=1; save(); return render(); }
   if (q.sub==='nombre' && valor==='con_nombre'){ S.sub=1; save(); return render(); }
@@ -502,87 +465,187 @@ function back(){
   if (busy) return;
   if (S.idx>=Q.length){ S.idx=Q.length-1; var q=Q[S.idx]; S.sub = (q.sub==='horario' || (q.sub==='nombre' && S.ans.nombre && S.ans.nombre.valor==='con_nombre')) ? 1 : 0; }
   else if (S.sub===1){ S.sub=0; }
-  else { S.idx--; if (S.idx>=0){ var p=Q[S.idx]; S.sub = (p.sub==='horario' || (p.sub==='nombre' && S.ans.nombre && S.ans.nombre.valor==='con_nombre')) ? 1 : 0; } else { S.sub=0; } }
+  else if (S.idx>=0 && Q[S.idx].tipo==='duelo' && S.dv[Q[S.idx].id] && S.dv[Q[S.idx].id].step>0){ var dd=S.dv[Q[S.idx].id]; dd.step--; dd.votos.pop(); save(); return paint(Q[S.idx], true); }
+  else { if (S.idx>=0 && Q[S.idx].tipo==='duelo') resetDv(Q[S.idx]); S.idx--; if (S.idx>=0){ var p=Q[S.idx]; S.sub = (p.sub==='horario' || (p.sub==='nombre' && S.ans.nombre && S.ans.nombre.valor==='con_nombre')) ? 1 : 0; } else { S.sub=0; } }
   save(); render();
 }
 
-/* ===== Duelo: toque, arrastre y vuelo ===== */
-function choose(el, q, vx){
-  if (busy) return; busy = true;
-  var ver = el.getAttribute('data-ver');
-  var o = q[ver];
-  record(q, {valor:o.v, fuente:'duelo', version_elegida:ver, posicion:el.getAttribute('data-pos'), frase_propia:null});
-  var chat = $('#chat'); chat.classList.add('deciding');
-  el.classList.add('chosen');
-  var others = $$('.pick', chat).filter(function(x){ return x!==el; });
-  var done = function(){ advance(q, o.v); };
-  if (RM){
-    el.animate([{opacity:1},{opacity:.25}],{duration:180,easing:'ease-out',fill:'forwards'});
-    setTimeout(done, 220); return;
+/* ===== Duelo tipo Tinder: una tarjeta a la vez =====
+   Derecha / ✓ / → = «Así sí» (aprueba y pasa). Izquierda / ✕ / ← = «Así no» (entra la otra versión).
+   Dos «no» = abre «Ninguna me convence» con el campo libre. */
+function dv(q){
+  var d = S.dv[q.id];
+  if (!d){ var sw=S.swap[q.id]; d = S.dv[q.id] = {orden: sw?['B','A']:['A','B'], step:0, votos:[]}; }
+  return d;
+}
+function resetDv(q){ delete S.dv[q.id]; }
+var cardShownAt = now();
+
+function renderDuelo(q){
+  var d = dv(q);
+  mount(header(true, S.idx+1)+
+  '<section class="screen" aria-labelledby="qh">'+
+   '<h2 id="qh">'+esc(q.titulo)+'</h2><p class="help">'+esc(q.ayuda)+'</p>'+
+   '<div class="deck" id="deck"></div>'+
+   '<div id="below"></div>'+
+  '</section>');
+  paint(q, false);
+}
+
+function cardHTML(q, ver, n){
+  return '<article class="swipe" id="card" data-ver="'+ver+'" tabindex="-1" aria-roledescription="tarjeta" aria-label="Versión '+n+' de 2. '+esc(q.quien)+' escribe: '+esc(q.residente)+' Su asistente responde: '+esc(plain(q[ver].t))+'">'+
+    '<span class="stamp yes" aria-hidden="true">Así sí</span><span class="stamp no" aria-hidden="true">Así no</span>'+
+    '<div class="chat in-card" aria-hidden="true">'+
+      '<div class="msg in"><span class="who">'+esc(q.quien)+'</span>'+esc(q.residente)+'</div>'+
+      '<p class="reply-label">Su asistente responde · versión '+n+' de 2</p>'+
+      '<div class="msg out">'+fmt(q[ver].t)+'</div>'+
+    '</div>'+
+  '</article>';
+}
+
+function paint(q, animateIn){
+  var d = dv(q), deck = $('#deck'), below = $('#below');
+  cardShownAt = now(); busy = false;
+  if (d.step>=2){
+    var prev = S.ans[q.id], own = prev && prev.fuente==='ninguna' ? prev.frase_propia : '';
+    deck.innerHTML =
+      '<div class="nonebox" id="nonebox">'+
+        '<p class="none-h">Ninguna de las dos le convenció</p>'+
+        '<div class="chat" style="margin:0"><div class="msg in"><span class="who">'+esc(q.quien)+'</span>'+esc(q.residente)+'</div></div>'+
+        '<label class="lbl" for="own">¿Cómo lo dirían ustedes?</label>'+
+        '<textarea class="field" id="own" maxlength="280" rows="3" placeholder="Escriba la respuesta como la mandaría su equipo">'+esc(own)+'</textarea>'+
+        '<p class="counter" id="ownc" aria-hidden="true"></p>'+
+        '<button class="btn" id="ownsave" type="button">Guardar y seguir</button>'+
+        '<button class="link" id="again2" type="button">Ver otra vez las dos versiones</button>'+
+      '</div>';
+    below.innerHTML = '';
+    var ta=$('#own'), sv=$('#ownsave'), cnt=$('#ownc');
+    function upd(){ sv.disabled = ta.value.trim().length<2; cnt.textContent = ta.value.length+' / 280'; }
+    upd(); ta.addEventListener('input', upd);
+    sv.addEventListener('click', function(){
+      var t = ta.value.trim().slice(0,280); if (t.length<2) return;
+      d.votos.push({v:'propia', ok:true, ms:now()-cardShownAt});
+      commit(q, 'propia', t);
+      advance(q, null);
+    });
+    $('#again2').addEventListener('click', function(){ resetDv(q); save(); paint(q, true); });
+    try{ ta.focus({preventScroll:true}); }catch(e){ ta.focus(); }
+    return;
   }
-  others.forEach(function(x){ x.animate([{opacity:.45, transform:'none'},{opacity:0, transform:'translateY(6px) scale(.98)'}],{duration:180,easing:'cubic-bezier(.23,1,.32,1)',fill:'forwards'}); });
-  var cur = currentX(el);
-  var dist = Math.max(window.innerWidth, 420) * 1.15;
-  var speed = Math.max(vx||0, 1.6); // px/ms
-  var dur = Math.round(Math.min(420, Math.max(260, (dist-cur)/speed)));
-  /* Breve pausa con el visto marcado, luego vuela a la derecha como una carta descartada */
-  setTimeout(function(){
-    var a = el.animate([
-      {transform:'translateX('+cur+'px) rotate('+(cur/22)+'deg)', opacity:1},
-      {transform:'translateX('+dist+'px) translateY(-40px) rotate(16deg)', opacity:.85}
-    ],{duration:dur, easing:'cubic-bezier(.3,.7,.2,1)', fill:'forwards'});
-    a.onfinish = done;
-  }, vx ? 0 : 120);
+  var ver = d.orden[d.step], n = d.step+1;
+  deck.innerHTML = (d.step===0 ? '<div class="swipe ghost-card" aria-hidden="true"></div>' : '') + cardHTML(q, ver, n);
+  below.innerHTML =
+    (hasEj(q)?'<p class="note">Lo <span class="ej">subrayado</span> es un dato de ejemplo.</p>':'')+
+    '<div class="votes">'+
+      '<div class="vote"><button type="button" class="vbtn no" id="vno" aria-keyshortcuts="ArrowLeft" aria-label="'+(d.step===0?'Así no: mostrar la otra versión':'Así no: ninguna me convence')+'">'+I.x+'</button><span aria-hidden="true">Así no</span></div>'+
+      '<div class="vote"><button type="button" class="vbtn yes" id="vyes" aria-keyshortcuts="ArrowRight" aria-label="Así sí: así suena nuestra administración">'+I.tick+'</button><span aria-hidden="true">Así sí</span></div>'+
+    '</div>'+
+    '<p class="fine hint">Deslice la tarjeta o use los botones.</p>';
+  var card = $('#card');
+  if (animateIn && !RM){
+    card.animate([{transform:'translateY(14px) scale(.95)', opacity:.4},{transform:'none', opacity:1}],{duration:280, easing:'cubic-bezier(.23,1,.32,1)'});
+  } else if (animateIn){
+    card.animate([{opacity:0},{opacity:1}],{duration:160, easing:'ease-out'});
+  }
+  wireSwipe(card, q);
+  $('#vyes').addEventListener('click', function(){ decide(q, true, 0); });
+  $('#vno').addEventListener('click', function(){ decide(q, false, 0); });
+}
+
+function commit(q, eleccion, frase){
+  var d = dv(q), p = S.ans[q.id];
+  var o = eleccion==='propia'
+    ? {valor:'propia', fuente:'ninguna', eleccion:'propia', frase_propia:frase}
+    : {valor:q[eleccion].v, fuente:'duelo', eleccion:eleccion, frase_propia:null};
+  o.orden = d.orden.slice();
+  o.votos = d.votos.map(function(x){ return {v:x.v, ok:x.ok, ms:x.ms}; });
+  o.ms = d.votos.reduce(function(s,x){ return s+(x.ms||0); },0);
+  o.veces = (p && p.veces ? p.veces : 0) + 1;
+  if (S.tEnd) S.cambios++;
+  S.ans[q.id] = o; resetDv(q); save();
+}
+
+/* Decide la tarjeta actual: ok=true (derecha) u ok=false (izquierda). vx = velocidad del gesto en px/ms. */
+function decide(q, ok, vx){
+  if (busy) return; busy = true;
+  var d = dv(q), card = $('#card'); if (!card){ busy=false; return; }
+  var ver = d.orden[d.step];
+  d.votos.push({v:ver, ok:ok, ms:now()-cardShownAt});
+  setStamp(card, ok?1:-1);
+  var after = function(){
+    if (ok){ commit(q, ver, null); advance(q, q[ver].v); }
+    else { d.step++; save(); paint(q, true); }
+  };
+  flyOut(card, ok?1:-1, vx, after);
+}
+function setStamp(card, p){ /* p de -1 a 1 */
+  var y=$('.stamp.yes',card), n=$('.stamp.no',card);
+  y.style.opacity = Math.max(0, Math.min(1, p)); n.style.opacity = Math.max(0, Math.min(1, -p));
+}
+function flyOut(card, dir, vx, done){
+  var ghost = $('.ghost-card'); if (ghost) ghost.style.opacity = '0';
+  if (RM){
+    var a0 = card.animate([{opacity:1},{opacity:0}],{duration:170, easing:'ease-out', fill:'forwards'});
+    a0.onfinish = done; return;
+  }
+  var cur = currentX(card);
+  var dist = dir * Math.max(window.innerWidth, 420) * 1.2;
+  var speed = Math.max(Math.abs(vx||0), 1.8);
+  var dur = Math.round(Math.min(380, Math.max(220, Math.abs(dist-cur)/speed)));
+  var a = card.animate([
+    {transform:'translateX('+cur+'px) rotate('+(cur/18)+'deg)', opacity:1},
+    {transform:'translateX('+dist+'px) translateY(30px) rotate('+(dir*22)+'deg)', opacity:.9}
+  ],{duration:dur, easing:'cubic-bezier(.3,.7,.2,1)', fill:'forwards'});
+  a.onfinish = done;
 }
 function currentX(el){
   var t = getComputedStyle(el).transform;
   if (!t || t==='none') return 0;
   try { return new DOMMatrixReadOnly(t).m41; } catch(e){ return 0; }
 }
-function rubber(over, dim){ var k=.55; return (over*dim*k)/(dim + k*Math.abs(over)); }
 function springBack(el, x0, v0){
-  /* resorte críticamente amortiguado (damping 1, response .35 s), parte de la posición y velocidad actuales */
-  var w = 2*Math.PI/0.35, x=x0, v=v0*1000, last=performance.now();
+  /* resorte críticamente amortiguado (damping 1, response .35 s), desde la posición y velocidad actuales */
+  var w = 2*Math.PI/0.35, x=x0, v=v0*1000, last=performance.now(), W=el.offsetWidth||300;
   function step(t){
     var dt = Math.min(0.032,(t-last)/1000); last=t;
     var a = -w*w*x - 2*w*v; v += a*dt; x += v*dt;
-    if (Math.abs(x)<0.4 && Math.abs(v)<8){ el.style.transform=''; el.classList.remove('dragging'); return; }
-    el.style.transform = 'translateX('+x+'px) rotate('+(x/22)+'deg)';
+    if (Math.abs(x)<0.4 && Math.abs(v)<8){ el.style.transform=''; setStamp(el,0); el.classList.remove('dragging'); return; }
+    el.style.transform = 'translateX('+x+'px)'+(RM?'':' rotate('+(x/18)+'deg)');
+    setStamp(el, x/(W*0.3));
     el._raf = requestAnimationFrame(step);
   }
   el._raf = requestAnimationFrame(step);
 }
-function wirePick(el, q){
-  var down=false, drag=false, sx=0, sy=0, hist=[], id=null, moved=false;
+function wireSwipe(el, q){
+  var down=false, drag=false, sx=0, sy=0, hist=[], id=null;
   el.addEventListener('pointerdown', function(e){
     if (busy || down || (e.pointerType==='mouse' && e.button!==0)) return;
-    down=true; drag=false; moved=false; id=e.pointerId; sx=e.clientX; sy=e.clientY; hist=[{x:0,t:e.timeStamp}];
+    down=true; drag=false; id=e.pointerId; sx=e.clientX; sy=e.clientY; hist=[{x:0,t:e.timeStamp}];
     if (el._raf) cancelAnimationFrame(el._raf);
   });
   el.addEventListener('pointermove', function(e){
     if (!down || e.pointerId!==id) return;
     var dx=e.clientX-sx, dy=e.clientY-sy;
     if (!drag){
-      if (Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)*1.2 && !RM){ drag=true; moved=true; el.classList.add('dragging'); try{ el.setPointerCapture(id); }catch(err){} }
-      else if (Math.abs(dy)>10){ down=false; return; }
+      if (Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)*1.1){ drag=true; el.classList.add('dragging'); try{ el.setPointerCapture(id); }catch(err){} }
+      else if (Math.abs(dy)>12){ down=false; return; }
       else return;
     }
-    var x = dx>=0 ? dx : rubber(dx, 120);
-    el.style.transform='translateX('+x+'px) rotate('+(x/22)+'deg)';
-    hist.push({x:x,t:e.timeStamp}); if(hist.length>6) hist.shift();
+    el.style.transform='translateX('+dx+'px)'+(RM?'':' rotate('+(dx/18)+'deg)');
+    setStamp(el, dx/(el.offsetWidth*0.3));
+    hist.push({x:dx,t:e.timeStamp}); if(hist.length>6) hist.shift();
   });
   function end(e){
     if (!down || (e && e.pointerId!==id)) return; down=false;
-    if (!drag) return;
+    if (!drag) return; drag=false;
     var a=hist[0], b=hist[hist.length-1]; var v = (b.t-a.t)>0 ? (b.x-a.x)/(b.t-a.t) : 0;
-    var x = currentX(el);
-    if (x>90 || (v>0.45 && x>24)){ el.classList.remove('dragging'); choose(el, q, Math.max(v,0)); }
+    var x = currentX(el), W = el.offsetWidth;
+    el.classList.remove('dragging');
+    if (Math.abs(x) > W*0.3 || (Math.abs(v)>0.5 && Math.abs(x)>24 && (v>0)===(x>0))) decide(q, x>0, v);
     else springBack(el, x, v);
-    drag=false;
   }
   el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', function(e){ if(drag){ down=false; drag=false; springBack(el, currentX(el), 0);} else down=false; });
-  el.addEventListener('click', function(e){ if (moved){ moved=false; e.preventDefault(); return; } choose(el, q, 0); });
+  el.addEventListener('pointercancel', function(){ if(drag){ drag=false; down=false; springBack(el, currentX(el), 0);} else down=false; });
 }
 
 /* ===== Emojis ===== */
@@ -709,13 +772,13 @@ function buildJSON(){
   Q.forEach(function(q){
     if (q.tipo==='emojis'){ r.emojis = {permitidos:S.emojis.slice(), max_por_mensaje: S.emojis.length?1:0, fuente:'otro_tipo', ms:S.emojisMs}; return; }
     var a=S.ans[q.id]||{};
-    var o = {valor:a.valor||null, fuente:a.fuente||null, version_elegida:a.version_elegida||null, posicion:a.posicion||null, ms:a.ms==null?null:a.ms, veces:a.veces||0, frase_propia:a.frase_propia||null};
+    var o = {valor:a.valor||null, fuente:a.fuente||null, eleccion:a.eleccion||null, orden:a.orden||null, votos:a.votos||[], ms:a.ms==null?null:a.ms, veces:a.veces||0, frase_propia:a.frase_propia||null};
     if (q.id==='fuera_de_horario'){ o.horario = {dias:S.horario.dias.slice(), desde:S.horario.desde, hasta:S.horario.hasta, texto:horarioTexto(S.horario)}; }
     if (q.id==='nombre'){ o.nombre = (a.valor==='con_nombre' && S.nombre) ? S.nombre : null; o.presentacion = presentacion(); o.revisar_a_mano = !!o.nombre; }
     r[q.id]=o;
   });
   return {
-    schema:'propiman.tono.v2',
+    schema:'propiman.tono.v3',
     version_preguntas:VERSION_PREGUNTAS,
     alcance:'administradora',
     creado:isoLocal(new Date()),
@@ -741,8 +804,8 @@ function kvLine(){
     if(q.tipo==='emojis'){ p.push('emo='+(S.emojis.length?S.emojis.join(''):'no')); ms.push('emo:'+(S.emojisMs||0)); return; }
     var a=S.ans[q.id]||{}; var v=a.valor||'-';
     if(q.id==='nombre' && a.valor==='con_nombre' && S.nombre) v='con_nombre('+S.nombre.replace(/[;|=]/g,' ')+')';
-    p.push(KV[q.id]+'='+v+(a.version_elegida?'/'+a.version_elegida+(a.posicion==='arriba'?'1':'2'):''));
-    ms.push(KV[q.id]+':'+(a.ms||0));
+    p.push(KV[q.id]+'='+v+(a.votos&&a.votos.length?'/'+a.votos.map(function(x){ return x.v==='propia'?'P':x.v+(x.ok?'+':'-'); }).join(''):''));
+    ms.push(KV[q.id]+':'+((a.votos&&a.votos.length)?a.votos.map(function(x){return x.ms||0;}).join('/'):0));
   });
   var dd=S.horario.dias.join(','); p.push('hor='+dd+' '+S.horario.desde+'-'+S.horario.hasta);
   p.push('tuteo='+(S.tuteo||'-')); p.push('cons='+(S.consent?1:0)); p.push('t='+(dur()==null?'-':dur())+'s'); p.push('ms='+ms.join(','));
@@ -797,7 +860,7 @@ function renderCierre(){
     var txt, own=false;
     if (a.fuente==='ninguna'){ txt=esc(a.frase_propia); own=true; }
     else if (id==='nombre' && a.valor==='con_nombre' && S.nombre){ txt=esc(presentacion()+'. Si prefiere, le paso con una persona del equipo.'); }
-    else { txt=fmt(q[a.version_elegida].t); }
+    else { txt=fmt(q[a.eleccion].t); }
     n++;
     convo += '<div class="ex'+(n>3?' more':'')+'"'+(n>3?' hidden':'')+' style="display:contents">'+
       '<div class="msg in"><span class="who">'+esc(q.quien)+'</span>'+esc(q.residente)+'</div>'+
@@ -811,7 +874,7 @@ function renderCierre(){
    '<p class="lead" style="margin-top:10px">Lo ajustamos con ustedes la primera semana.</p>'+
    '<div class="traits" aria-label="Lo que eligió">'+chips.map(function(c){ return '<span class="trait'+(c.own?' own':'')+'">'+esc(c.t)+'</span>'; }).join('')+'</div>'+
    '<h3 style="margin-top:26px">Una conversación con lo que eligió</h3>'+
-   '<p class="fine" style="margin-top:4px">Son los mismos mensajes que tocó, uno tras otro. Carolina y lo <span class="ej">subrayado</span> son de ejemplo.</p>'+
+   '<p class="fine" style="margin-top:4px">Son los mismos mensajes que aprobó, uno tras otro. Carolina y lo <span class="ej">subrayado</span> son de ejemplo.</p>'+
    '<div class="chat convo" id="convo">'+convo+'</div>'+
    (n>3?'<div class="duel-foot" style="padding-top:6px"><button class="link" id="more" type="button" aria-expanded="false" aria-controls="convo">Ver las '+n+' respuestas</button></div>':'')+
    '<div class="card" style="margin-top:20px"><h3>Lo que hará siempre</h3><ul class="list ok">'+SIEMPRE.map(function(s){return '<li>'+I.ok+'<span>'+esc(s)+'</span></li>';}).join('')+'</ul></div>'+
@@ -890,10 +953,9 @@ document.addEventListener('keydown', function(e){
   if (e.key==='Backspace' && !typing && S.idx>=0 && !e.metaKey && !e.ctrlKey){ e.preventDefault(); back(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (S.idx>=0 && S.idx<Q.length && S.sub===0 && Q[S.idx].tipo==='duelo'){
-    var picks=$$('.pick', app);
-    if (e.key==='1' && picks[0]){ e.preventDefault(); choose(picks[0], Q[S.idx], 0); }
-    else if (e.key==='2' && picks[1]){ e.preventDefault(); choose(picks[1], Q[S.idx], 0); }
-    else if ((e.key==='n'||e.key==='N') && $('#none')){ e.preventDefault(); $('#none').click(); }
+    if (!$('#card')) return;
+    if (e.key==='ArrowRight'){ e.preventDefault(); decide(Q[S.idx], true, 0); }
+    else if (e.key==='ArrowLeft'){ e.preventDefault(); decide(Q[S.idx], false, 0); }
   }
 });
 
